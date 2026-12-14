@@ -272,6 +272,7 @@ struct SettingsView: View {
                 featuresCard.staggeredAppear(index: 5)
                 #if os(iOS)
                 syncCard.staggeredAppear(index: 6)
+                healthUploadCard.staggeredAppear(index: 6)
                 #endif
 
                 // Lower-frequency sections collapse behind a single default-closed disclosure so the
@@ -1778,6 +1779,32 @@ struct SettingsView: View {
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+    #endif
+
+    #if os(iOS)
+    // MARK: - Health upload (iOS)
+
+    private var healthUploadCard: some View {
+        SettingsSection(
+            icon: "paperplane",
+            title: "Health upload",
+            blurb: "Send your sleep, HRV and resting heart rate to your own web address. Off until you set it up."
+        ) {
+            NavigationLink(destination: HealthUploadView()) {
+                HStack {
+                    Text("Open Health upload")
+                        .font(StrandFont.body)
+                        .foregroundStyle(StrandPalette.textPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(StrandPalette.textTertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(LiquidPressStyle())
         }
     }
     #endif

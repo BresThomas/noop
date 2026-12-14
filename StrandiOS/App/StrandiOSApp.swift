@@ -172,7 +172,10 @@ struct StrandiOSApp: App {
         // scenePhase pass below starts the offload and wrote to Health in parallel with it, so a night
         // synced on open only reached Health at the next launch. Weak so the scene owns the bridge's
         // lifetime; the bridge no-ops unless Health was authorized.
-        model.healthWriteBack = { [weak bridge] in
+        // This runs after a synced night is scored, foreground or background, so the health upload
+        // shares the hook.
+        model.healthWriteBack = { [weak bridge, weak model] in
+            if let model { await HealthUploader.shared.send(from: model, manual: false) }
             _ = await bridge?.writeBackAfterNewData()
         }
     }

@@ -48,6 +48,84 @@
 
 ---
 
+## Health upload (this fork)
+
+This fork of [ryanbr/noop](https://github.com/ryanbr/noop) v12.0.0 adds one thing to the iOS app: it can
+send your recent sleep and recovery figures to a web address you choose. It is off until you turn it on,
+and it is the only change in behaviour. It is for personal use, under the same
+[PolyForm Noncommercial](LICENSE) license.
+
+Set it up in **Settings → Health upload**: paste the destination URL (`https://` only), turn on
+**Send automatically**, or tap **Send now**. The URL is kept in the iOS Keychain, on this device only, so
+it is not part of NOOP backups or exports.
+
+### When it sends
+
+- Automatically: after a strap sync, also in the background, when a new finished night exists, at most
+  once per local day. A night is a sleep session of 3 hours or more. It is finished when strap data
+  continues 60 minutes past its end, or 4 hours after its end.
+- A failed automatic send is retried after a later sync. A receiver that processes a request but answers
+  with an error, or too slowly (20 s), will therefore get it again.
+- **Send now** ignores the once-a-day limit and the switch.
+- It does not send while the app is force-quit (swiped away), while the phone has not been unlocked
+  since a restart, or without a strap sync. iOS decides when a background app runs, so a send can be late.
+
+### Request
+
+`POST` to your URL, `Content-Type: application/json`. Any `2xx` answer counts as success. Redirects are
+not followed.
+
+```json
+{
+  "source": "noop",
+  "version": 1,
+  "sentAt": "2026-01-15T07:42:10+01:00",
+  "timezone": "Europe/Paris",
+  "days": [
+    {
+      "date": "2026-01-15",
+      "totalSleepMin": 431.5,
+      "efficiency": 0.912,
+      "deepMin": 82,
+      "remMin": 96.5,
+      "lightMin": 253,
+      "restingHr": 52,
+      "avgHrv": 68.4,
+      "respRateBpm": 14.6,
+      "spo2Pct": 96.2,
+      "recovery": 71,
+      "strain": 38.5,
+      "sleepSessions": [
+        { "start": "2026-01-14T23:21:00+01:00", "end": "2026-01-15T07:05:00+01:00" }
+      ]
+    }
+  ]
+}
+```
+
+The values above are invented.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source` | string | Always `"noop"` |
+| `version` | integer | Schema version, `1` |
+| `sentAt` | string | ISO 8601 with offset |
+| `timezone` | string | IANA time zone name of the phone |
+| `days` | array | Up to 7 local days ending today, oldest first. A day with no data is left out |
+| `date` | string | `YYYY-MM-DD`; a night belongs to the day it ends |
+| `totalSleepMin`, `deepMin`, `remMin`, `lightMin` | number | Minutes |
+| `efficiency` | number | Fraction from 0 to 1 |
+| `restingHr` | integer | Beats per minute |
+| `avgHrv` | number | Milliseconds (RMSSD for strap data) |
+| `respRateBpm` | number | Breaths per minute |
+| `spo2Pct` | number | Percent. A WHOOP 4.0 strap alone does not normally provide it |
+| `recovery` | number | NOOP's "Charge" score, 0 to 100 |
+| `strain` | number | NOOP's "Effort" score, 0 to 100 (not WHOOP's 0 to 21 scale) |
+| `sleepSessions` | array | `start` and `end`, ISO 8601 with offset. Naps are included |
+
+Every field of a day except `date` is optional. A missing value is left out, never sent as zero. The
+figures are NOOP's own on-device estimates.
+
 ## Download
 
 Pre-built apps you can run right now:

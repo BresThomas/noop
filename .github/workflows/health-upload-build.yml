@@ -1,0 +1,63 @@
+name: Health upload build (fork)
+
+# Tests and builds this fork's branch: StrandTests on macOS, then the unsigned sideload .ipa, checked
+# against the upstream release it installs over. No secrets; the release itself is published by hand.
+
+on:
+  push:
+    branches: [health-upload]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-upload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: StrandTests
+        run: >-
+          xcodebuild -scheme Strand -configuration Debug -destination 'platform=macOS'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test
+
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build NOOPiOS for device (unsigned, Release)
+        run: >-
+          xcodebuild -scheme NOOPiOS -configuration Release -destination 'generic/platform=iOS'
+          -derivedDataPath build/dd
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          build
+      - name: Package sideload .ipa (same steps as fork-release.yml)
+        run: |
+          APP=$(find build/dd/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -1)
+          test -n "$APP" || { echo ".app (iphoneos) not found"; exit 1; }
+          rm -rf "$APP/Watch"
+          test -d "$APP/PlugIns/NOOPWidgets.appex" || { echo "widget extension missing"; exit 1; }
+          Tools/prepare-ios-sideload-app.sh "$APP"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qr NOOP-ios-unsigned-v12.0.0-health-upload.ipa Payload
+      - name: Compare with the upstream v12.0.0 .ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v12.0.0 --repo ryanbr/noop --pattern 'NOOP-ios-unsigned-v12.0.0.ipa' --dir upstream
+          python3 -I Tools/compare-ipa-plists.py upstream/NOOP-ios-unsigned-v12.0.0.ipa NOOP-ios-unsigned-v12.0.0-health-upload.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: NOOP-ios-unsigned-v12.0.0-health-upload.ipa
+          if-no-files-found: error
